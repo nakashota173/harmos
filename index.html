@@ -1,0 +1,1635 @@
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Resonant Field</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@400;700&family=Crimson+Pro:ital,wght@0,200;0,300;1,200&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+  background:#000;overflow:hidden;
+  height:100vh;width:100vw;
+  cursor:crosshair;
+  user-select:none;-webkit-user-select:none;
+  touch-action:none;
+}
+
+canvas{position:fixed;top:0;left:0}
+
+/* ── Intro overlay ── */
+#introOverlay{
+  position:fixed;inset:0;z-index:100;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  background:#000;
+  cursor:pointer;
+  transition:opacity 1.8s ease;
+}
+#introOverlay.hide{opacity:0;pointer-events:none}
+#introOverlay .intro-tuning{
+  font-family:'Zen Old Mincho',serif;font-weight:400;
+  font-size:clamp(1.6rem,3.5vw,2.8rem);
+  letter-spacing:.5em;text-indent:.5em;
+  color:rgba(200,180,150,.5);
+  margin-bottom:1.2em;
+  opacity:0;
+  animation:introFadeIn 2s ease .3s forwards;
+}
+#introOverlay .intro-prompt{
+  font-family:'Crimson Pro',serif;font-weight:200;font-style:italic;
+  font-size:clamp(.7rem,1.2vw,.85rem);
+  letter-spacing:.3em;
+  color:rgba(180,160,135,.4);
+  opacity:0;
+  animation:introFadeIn 1s ease 1.2s forwards;
+}
+@keyframes introFadeIn{to{opacity:1}}
+
+#tuningDisplay{
+  position:fixed;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  z-index:20;pointer-events:none;
+  text-align:center;
+  opacity:0;transition:opacity 1.2s ease;
+}
+#tuningDisplay.show{opacity:1}
+#tuningDisplay .name{
+  font-family:'Zen Old Mincho',serif;font-weight:400;
+  font-size:clamp(2.5rem,6vw,4.5rem);
+  letter-spacing:.4em;text-indent:.4em;
+  color:rgba(200,180,150,.5);
+}
+#tuningDisplay .label{
+  font-family:'Crimson Pro',serif;font-weight:200;font-style:italic;
+  font-size:clamp(.7rem,1.2vw,.9rem);
+  letter-spacing:.3em;text-indent:.3em;
+  color:rgba(180,160,135,.4);margin-top:.5em;
+}
+
+#fxDisplay{
+  position:fixed;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  z-index:19;pointer-events:none;
+  text-align:center;
+  opacity:0;transition:opacity .4s ease;
+}
+#fxDisplay.show{opacity:1}
+#fxDisplay .fx-name{
+  font-family:'Zen Old Mincho',serif;font-weight:400;
+  font-size:clamp(1.2rem,2.5vw,2rem);
+  letter-spacing:.3em;text-indent:.3em;
+  color:rgba(200,180,150,.45);
+}
+#fxDisplay .fx-state{
+  font-family:'Crimson Pro',serif;font-weight:200;font-style:italic;
+  font-size:clamp(.6rem,1vw,.75rem);
+  letter-spacing:.2em;
+  color:rgba(180,160,135,.35);margin-top:.3em;
+}
+
+#voiceCount{
+  position:fixed;top:46px;right:20px;z-index:20;
+  pointer-events:none;
+  font-family:'Crimson Pro',serif;font-weight:200;
+  font-size:.7rem;color:rgba(200,180,150,.4);
+  letter-spacing:.15em;
+}
+
+/* ── FX Bar ── */
+#fxBar{
+  position:fixed;top:16px;left:20px;z-index:20;
+  pointer-events:none;
+  display:flex;gap:10px;flex-wrap:wrap;
+  font-family:'Crimson Pro',serif;font-weight:200;
+  font-size:.6rem;letter-spacing:.1em;
+  max-width:calc(100vw - 100px);
+}
+.fx-pill{
+  padding:3px 8px;
+  border:1px solid rgba(144,128,104,.2);
+  border-radius:10px;
+  color:rgba(180,165,140,.4);
+  transition:all .3s ease;
+  white-space:nowrap;
+}
+.fx-pill.active{
+  border-color:rgba(210,180,140,.5);
+  color:rgba(210,180,140,.75);
+  box-shadow:0 0 12px rgba(210,180,140,.1);
+}
+/* Recording pill special state */
+.fx-pill.recording{
+  border-color:rgba(220,100,90,.55);
+  color:rgba(220,100,90,.75);
+  box-shadow:0 0 14px rgba(220,100,90,.12);
+  animation:recPulse 1.2s ease infinite;
+}
+@keyframes recPulse{
+  0%,100%{box-shadow:0 0 14px rgba(220,100,90,.12)}
+  50%{box-shadow:0 0 22px rgba(220,100,90,.22)}
+}
+
+/* ── Reverb pill with depth dots ── */
+.reverb-dots{
+  display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle;
+}
+.reverb-dot{
+  width:4px;height:4px;border-radius:50%;
+  background:rgba(144,128,104,.2);
+  transition:all .3s ease;
+}
+.reverb-dot.lit{
+  background:rgba(210,180,140,.65);
+  box-shadow:0 0 6px rgba(210,180,140,.3);
+}
+
+/* ── Loop layer dots ── */
+.loop-dots{
+  display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle;
+}
+.loop-dot{
+  width:4px;height:4px;border-radius:50%;
+  background:rgba(144,128,104,.2);
+  transition:all .3s ease;
+}
+.loop-dot.lit{
+  background:rgba(210,180,140,.65);
+  box-shadow:0 0 6px rgba(210,180,140,.3);
+}
+
+/* ── Param display (bottom left) ── */
+#paramDisplay{
+  position:fixed;bottom:16px;left:20px;z-index:20;
+  pointer-events:none;
+  font-family:'Crimson Pro',serif;font-weight:200;
+  font-size:.58rem;letter-spacing:.08em;
+  color:rgba(180,165,140,.45);
+  line-height:1.7;
+  opacity:0;transition:opacity .6s ease;
+}
+#paramDisplay.show{opacity:1}
+
+/* ── Mobile bottom bar ── */
+#mobileBar{
+  position:fixed;bottom:0;left:0;right:0;z-index:25;
+  display:none;
+  padding:10px 12px calc(env(safe-area-inset-bottom, 8px) + 8px);
+  background:linear-gradient(to top,rgba(0,0,0,.7),transparent);
+  pointer-events:none;
+}
+#mobileBar.show{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.mobile-pill{
+  pointer-events:auto;
+  padding:6px 14px;
+  border:1px solid rgba(180,165,140,.25);
+  border-radius:16px;
+  color:rgba(200,180,150,.5);
+  font-family:'Crimson Pro',serif;font-weight:200;
+  font-size:.65rem;letter-spacing:.1em;
+  background:rgba(0,0,0,.5);
+  backdrop-filter:blur(4px);
+  -webkit-backdrop-filter:blur(4px);
+  cursor:pointer;
+  transition:all .3s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.mobile-pill.active{
+  border-color:rgba(210,180,140,.5);
+  color:rgba(210,180,140,.8);
+}
+.mobile-pill.recording{
+  border-color:rgba(220,100,90,.55);
+  color:rgba(220,100,90,.75);
+}
+
+#helpBtn{
+  position:fixed;top:14px;right:18px;z-index:30;
+  height:26px;
+  padding:0 12px;
+  border:1px solid rgba(180,165,140,.3);
+  border-radius:13px;background:rgba(0,0,0,.3);
+  color:rgba(200,180,150,.55);
+  font-family:'Crimson Pro',serif;font-weight:300;
+  font-size:.65rem;letter-spacing:.1em;
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  gap:5px;
+  transition:all .4s ease;
+}
+#helpBtn:hover{
+  border-color:rgba(200,180,150,.5);
+  color:rgba(220,200,170,.8);
+  box-shadow:0 0 16px rgba(200,180,150,.08);
+}
+
+#helpOverlay{
+  position:fixed;inset:0;z-index:50;
+  display:none;
+  align-items:center;justify-content:center;
+  background:rgba(0,0,0,.85);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+#helpOverlay.show{display:flex}
+
+#helpContent{
+  max-width:600px;width:90%;max-height:80vh;
+  overflow-y:auto;
+  padding:2.5em 2em;
+}
+
+#helpContent h2{
+  font-family:'Zen Old Mincho',serif;font-weight:400;
+  font-size:1.4rem;letter-spacing:.4em;text-indent:.4em;
+  color:rgba(210,190,160,.7);
+  margin-bottom:1.5em;text-align:center;
+}
+
+.help-section{margin-bottom:2em}
+
+.help-section h3{
+  font-family:'Crimson Pro',serif;font-weight:300;font-style:italic;
+  font-size:.85rem;letter-spacing:.2em;
+  color:rgba(200,180,150,.55);
+  margin-bottom:.8em;
+  padding-bottom:.4em;
+  border-bottom:1px solid rgba(144,128,104,.15);
+}
+
+.help-row{
+  display:flex;align-items:baseline;
+  margin-bottom:.55em;
+  font-family:'Crimson Pro',serif;font-weight:200;
+  font-size:.78rem;color:rgba(200,190,175,.5);
+  line-height:1.6;
+}
+
+.help-key{
+  flex-shrink:0;
+  min-width:90px;
+  font-family:'Crimson Pro',serif;font-weight:300;
+  color:rgba(220,195,155,.65);
+  letter-spacing:.1em;
+}
+
+#helpContent .help-close{
+  display:block;margin:2em auto 0;
+  font-family:'Zen Old Mincho',serif;font-weight:400;
+  font-size:.8rem;letter-spacing:.4em;text-indent:.4em;
+  color:rgba(200,180,150,.5);
+  background:transparent;
+  border:1px solid rgba(180,165,140,.2);
+  padding:.6em 2em;cursor:pointer;
+  transition:all .4s ease;
+}
+#helpContent .help-close:hover{
+  border-color:rgba(200,180,150,.45);
+  color:rgba(220,200,170,.7);
+}
+
+#helpContent::-webkit-scrollbar{width:3px}
+#helpContent::-webkit-scrollbar-track{background:transparent}
+#helpContent::-webkit-scrollbar-thumb{background:rgba(180,165,140,.25);border-radius:3px}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<!-- Intro screen -->
+<div id="introOverlay">
+  <div class="intro-tuning" id="introTuningName">HARMOS</div>
+  <div class="intro-prompt">tap to start</div>
+</div>
+
+<div id="tuningDisplay"><div class="name"></div><div class="label"></div></div>
+<div id="fxDisplay"><div class="fx-name"></div><div class="fx-state"></div></div>
+<div id="voiceCount"></div>
+
+<div id="fxBar">
+  <div class="fx-pill" id="pill-wah">wah</div>
+  <div class="fx-pill" id="pill-delay">delay</div>
+  <div class="fx-pill" id="pill-trem">tremolo</div>
+  <div class="fx-pill" id="pill-dist">drive</div>
+  <div class="fx-pill" id="pill-sus">sustain</div>
+  <div class="fx-pill" id="pill-rev">reverb<span class="reverb-dots"><span class="reverb-dot lit"></span><span class="reverb-dot"></span><span class="reverb-dot"></span></span></div>
+  <div class="fx-pill" id="pill-guide">guide</div>
+  <div class="fx-pill" id="pill-loop">loop<span class="loop-dots"><span class="loop-dot"></span><span class="loop-dot"></span><span class="loop-dot"></span><span class="loop-dot"></span></span></div>
+</div>
+
+<!-- Parameter display -->
+<div id="paramDisplay"></div>
+
+<!-- Mobile bottom bar -->
+<div id="mobileBar">
+  <div class="mobile-pill" data-action="tuning">調律</div>
+  <div class="mobile-pill" data-action="octUp">Oct＋</div>
+  <div class="mobile-pill" data-action="octDown">Oct −</div>
+  <div class="mobile-pill" data-action="guide">Guide</div>
+  <div class="mobile-pill" data-action="loop">Rec</div>
+  <div class="mobile-pill" data-action="delay">Delay</div>
+  <div class="mobile-pill" data-action="trem">Trem</div>
+  <div class="mobile-pill" data-action="dist">Drive</div>
+  <div class="mobile-pill" data-action="sus">Sustain</div>
+  <div class="mobile-pill" data-action="rev">Reverb</div>
+  <div class="mobile-pill" data-action="clear">Clear</div>
+</div>
+
+<button id="helpBtn" onclick="toggleHelp()">ヘルプ</button>
+
+<div id="helpOverlay">
+  <div id="helpContent">
+    <h2>ヘルプ</h2>
+      
+    <div class="help-section">
+      <h3>touch — creating sound</h3>
+      <div class="help-row"><span class="help-key">touch</span>音が生まれる — 縦=音程 横=定位</div>
+      <div class="help-row"><span class="help-key">drag</span>音程と定位がリアルタイムに変化</div>
+      <div class="help-row"><span class="help-key">speed</span>速く動かすほど音色が鋭くなる</div>
+      <div class="help-row"><span class="help-key">release</span>離すと音は重力に従い沈みながら消える</div>
+      <div class="help-row"><span class="help-key">multi-touch</span>複数の指で和音を生む</div>
+    </div>
+
+    <div class="help-section">
+      <h3>effects — shaping sound</h3>
+      <div class="help-row"><span class="help-key">D toggle</span>ディレイ</div>
+      <div class="help-row"><span class="help-key">T toggle</span>トレモロ</div>
+      <div class="help-row"><span class="help-key">G toggle</span>ドライブ</div>
+      <div class="help-row"><span class="help-key">S toggle</span>サスティン</div>
+      <div class="help-row"><span class="help-key">W hold</span>ワウ(長押し)</div>
+      <div class="help-row"><span class="help-key">R cycle</span>リバーブ(3段階切替) </div>
+    </div>
+
+    <div class="help-section">
+      <h3>scale guide — visual aid</h3>
+      <div class="help-row"><span class="help-key">V toggle</span>スケールの各音に対応するガイドラインを画面に表示</div>
+      <div class="help-row"><span class="help-key">N cycle</span>スナップ強度を切替 — off(自由) / soft(吸い寄せ) / hard(音階に固定)</div>
+    </div>
+
+    <div class="help-section">
+      <h3>chords — preset voicings</h3>
+      <div class="help-row"><span class="help-key">1 – 7</span>現在のスケール上の三和音を即座に鳴らす(I〜VII)</div>
+      <div class="help-row"><span class="help-key">Shift+数字</span>sus4 ヴォイシングに切替えて鳴らす</div>
+    </div>
+
+    <div class="help-section">
+      <h3>loop recorder — layered performance</h3>
+      <div class="help-row"><span class="help-key">L toggle</span>録音の開始/停止 — 停止するとループ再生が始まる</div>
+      <div class="help-row"><span class="help-key">Shift+L</span>全ループレイヤーを消去</div>
+      <div class="help-row"><span class="help-key">重ね録り</span>最大4レイヤーまで重ねてリアルタイムに演奏できる</div>
+      <div class="help-row"><span class="help-key">状態表示</span>録音中は画面枠が赤く脈動する</div>
+    </div>
+
+    <div class="help-section">
+      <h3>tuning & range</h3>
+      <div class="help-row"><span class="help-key">Space</span>調律を切替（純正律がデフォルト）</div>
+      <div class="help-row"><span class="help-key">↑ / ↓</span>オクターブを上下にシフト</div>
+    </div>
+
+    <div class="help-section">
+      <h3>utility</h3>
+      <div class="help-row"><span class="help-key">X</span>すべての音を消す</div>
+      <div class="help-row"><span class="help-key">?</span>このヘルプを表示</div>
+    </div>
+
+    <div class="help-section">
+      <h3>visualization</h3>
+      <div class="help-row"><span class="help-key">波紋</span>各音声の実波形をサイマティクス座標に変換</div>
+      <div class="help-row"><span class="help-key">縦糸</span>倍音列(第8倍音まで)を垂直に描画</div>
+      <div class="help-row"><span class="help-key">接続線</span>協和する音同士の干渉パターンを可視化</div>
+      <div class="help-row"><span class="help-key">ガイド線</span>Vキーでスケール音の位置を水平線で表示</div>
+    </div>
+      
+    <button class="help-close" onclick="toggleHelp()">閉じる</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, dpr;
+
+function resize(){
+  dpr = window.devicePixelRatio||1;
+  W = canvas.width = window.innerWidth*dpr;
+  H = canvas.height = window.innerHeight*dpr;
+  canvas.style.width = window.innerWidth+'px';
+  canvas.style.height = window.innerHeight+'px';
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ─── Mobile detection ───
+const isMobile = ('ontouchstart' in window) || navigator.maxTouchPoints > 1;
+if(isMobile){
+  document.getElementById('mobileBar').classList.add('show');
+  document.getElementById('paramDisplay').style.bottom = '70px';
+}
+
+// ─── Tunings ───
+const TUNINGS = [
+  {
+    name:'純正律',label:'Just Intonation',
+    type:'just',
+    ratios:[1, 9/8, 5/4, 4/3, 3/2, 5/3, 15/8],
+    root:130.81,
+    color:[195,175,140]
+  },
+  {
+    name:'純正律 五音',label:'Just Pentatonic',
+    type:'just',
+    ratios:[1, 9/8, 5/4, 3/2, 5/3],
+    root:130.81,
+    color:[200,170,130]
+  },
+  {name:'ペンタトニック',label:'Pentatonic (ET)',type:'et',intervals:[0,2,4,7,9],root:110,color:[200,170,130]},
+  {name:'ホールトーン',label:'Whole Tone',type:'et',intervals:[0,2,4,6,8,10],root:98,color:[130,160,200]},
+  {name:'ナチュラルマイナー',label:'Natural Minor',type:'et',intervals:[0,3,5,7,10],root:92.5,color:[160,140,130]},
+  {name:'リディアン',label:'Lydian',type:'et',intervals:[0,2,4,6,7,9,11],root:65.41,color:[180,150,190]},
+  {name:'ディミニッシュ',label:'Diminished',type:'et',intervals:[0,3,6,9],root:82.41,color:[150,150,170]},
+  {name:'フリジアン',label:'Phrygian',type:'et',intervals:[0,1,3,5,7,8,10],root:73.42,color:[190,140,120]},
+];
+let currentTuning=0, tuning=TUNINGS[0], tuningTimeout=null;
+let octaveShift = 0;
+
+function showTuning(){
+  const el=document.getElementById('tuningDisplay');
+  el.querySelector('.name').textContent=tuning.name;
+  el.querySelector('.label').textContent=tuning.label;
+  el.classList.add('show');
+  clearTimeout(tuningTimeout);
+  tuningTimeout=setTimeout(()=>el.classList.remove('show'),2800);
+}
+
+let fxDisplayTimeout=null;
+function showFx(name, state){
+  const el=document.getElementById('fxDisplay');
+  el.querySelector('.fx-name').textContent=name;
+  el.querySelector('.fx-state').textContent=state;
+  el.classList.add('show');
+  clearTimeout(fxDisplayTimeout);
+  fxDisplayTimeout=setTimeout(()=>el.classList.remove('show'),1800);
+}
+
+const OCT_RANGE=4;
+
+// ─── Scale Guide & Snap ───
+const scaleGuide = { visible: false, snapMode: 0 }; // snapMode: 0=off, 1=soft, 2=hard
+
+function getScaleYPositions(){
+  const positions = [];
+  const iv = tuning.type === 'just' ? tuning.ratios.map(r => 12 * Math.log2(r)) : tuning.intervals;
+  for(let oct=0; oct<OCT_RANGE; oct++){
+    for(let idx=0; idx<iv.length; idx++){
+      const semi = oct*12 + iv[idx];
+      const ny = semi / (OCT_RANGE*12);
+      const y = H*(1-ny);
+      const freq = tuning.type === 'just'
+        ? tuning.root * Math.pow(2, oct) * tuning.ratios[idx]
+        : tuning.root * Math.pow(2, (oct*12 + iv[idx])/12);
+      positions.push({ y, semi, idx, oct, freq });
+    }
+  }
+  return positions;
+}
+
+function snapY(rawY){
+  if(scaleGuide.snapMode === 0) return rawY;
+  const positions = getScaleYPositions();
+  let bestY = rawY, bestDist = Infinity;
+  for(const p of positions){
+    const d = Math.abs(rawY - p.y);
+    if(d < bestDist){ bestDist = d; bestY = p.y; }
+  }
+  if(scaleGuide.snapMode === 1){
+    // Soft snap: blend toward nearest
+    const snapRadius = H * 0.03;
+    if(bestDist < snapRadius){
+      const t = 1 - bestDist / snapRadius;
+      return rawY + (bestY - rawY) * t * 0.7;
+    }
+    return rawY;
+  }
+  // Hard snap
+  return bestY;
+}
+
+function getFreqForY(y){
+  const n=1-(y/H);
+  const totalSemitones = n * OCT_RANGE * 12 + octaveShift;
+
+  if(tuning.type === 'just'){
+    const ratios = tuning.ratios;
+    const ratioCents = ratios.map(r => 1200 * Math.log2(r));
+    const octave = Math.floor(totalSemitones / 12);
+    const remainder = ((totalSemitones % 12) + 12) % 12;
+    const targetCent = remainder * 100;
+    let bestIdx = 0, bestDist = Infinity;
+    for(let i = 0; i < ratioCents.length; i++){
+      const d = Math.abs(targetCent - ratioCents[i]);
+      if(d < bestDist){ bestDist = d; bestIdx = i; }
+    }
+    if(Math.abs(targetCent - 1200) < bestDist){
+      return tuning.root * Math.pow(2, octave + 1);
+    }
+    return tuning.root * Math.pow(2, octave) * ratios[bestIdx];
+  } else {
+    const iv=tuning.intervals;
+    const oct=Math.floor(totalSemitones/12);
+    const rem=((totalSemitones%12)+12)%12;
+    let best=iv[0],bestD=Infinity;
+    for(const i of iv){const d=Math.abs(rem-i);if(d<bestD){bestD=d;best=i;}}
+    return tuning.root*Math.pow(2,(oct*12+best)/12);
+  }
+}
+
+// ─── Audio ───
+let audioCtx=null, masterGain, masterAnalyser, masterComp, convolver, convolverGain;
+let aDataTime, aDataFreq;
+const voices=[];
+let vid=0;
+let introShown = false;
+
+const fx = {
+  wah: false,
+  delay: false,
+  tremolo: false,
+  distortion: false,
+  sustain: false,
+  reverbLevel: 0,
+};
+
+let wahLFO, wahLFOGain, wahFilter;
+let delayNode, delayFeedback, delayGain;
+let tremLFO, tremGain;
+let distCurve, distNode;
+
+function initAudio(){
+  if(audioCtx) return;
+  audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+
+  masterComp = audioCtx.createDynamicsCompressor();
+  masterComp.threshold.value=-18; masterComp.ratio.value=6;
+  masterComp.attack.value=0.003; masterComp.release.value=0.08;
+  masterComp.connect(audioCtx.destination);
+
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value=0;
+
+  masterAnalyser = audioCtx.createAnalyser();
+  masterAnalyser.fftSize=2048;
+  masterAnalyser.smoothingTimeConstant=0.8;
+
+  wahFilter = audioCtx.createBiquadFilter();
+  wahFilter.type='lowpass';
+  wahFilter.frequency.value=8000;
+  wahFilter.Q.value=0.7;
+
+  wahLFO = audioCtx.createOscillator();
+  wahLFO.type='sine'; wahLFO.frequency.value=2.5;
+  wahLFOGain = audioCtx.createGain();
+  wahLFOGain.gain.value=0;
+  wahLFO.connect(wahLFOGain);
+  wahLFOGain.connect(wahFilter.frequency);
+  wahLFO.start();
+
+  tremGain = audioCtx.createGain();
+  tremGain.gain.value=1;
+  tremLFO = audioCtx.createOscillator();
+  tremLFO.type='sine'; tremLFO.frequency.value=5;
+  const tremLFOGain = audioCtx.createGain();
+  tremLFOGain.gain.value=0;
+  tremLFO.connect(tremLFOGain);
+  tremLFOGain.connect(tremGain.gain);
+  tremLFO.start();
+  fx._tremLFOGain = tremLFOGain;
+
+  distNode = audioCtx.createWaveShaper();
+  distNode.oversample='4x';
+  distCurve = makeDistCurve(0);
+  distNode.curve = distCurve;
+
+  delayNode = audioCtx.createDelay(2);
+  delayNode.delayTime.value=0.33;
+  delayFeedback = audioCtx.createGain();
+  delayFeedback.gain.value=0;
+  delayGain = audioCtx.createGain();
+  delayGain.gain.value=0;
+
+  wahFilter.connect(tremGain);
+  tremGain.connect(distNode);
+  distNode.connect(masterGain);
+
+  distNode.connect(delayNode);
+  delayNode.connect(delayFeedback);
+  delayFeedback.connect(delayNode);
+  delayNode.connect(delayGain);
+  delayGain.connect(masterGain);
+
+  masterGain.connect(masterAnalyser);
+  masterGain.connect(masterComp);
+
+  aDataTime = new Uint8Array(masterAnalyser.frequencyBinCount);
+  aDataFreq = new Uint8Array(masterAnalyser.frequencyBinCount);
+
+  // Reverb
+  const rate=audioCtx.sampleRate, len=rate*5;
+  const imp=audioCtx.createBuffer(2,len,rate);
+  for(let ch=0;ch<2;ch++){
+    const d=imp.getChannelData(ch);
+    for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2);
+  }
+  convolver=audioCtx.createConvolver();
+  convolver.buffer=imp;
+  convolverGain=audioCtx.createGain();
+  convolverGain.gain.value=0.15;
+  convolver.connect(convolverGain);
+  convolverGain.connect(masterGain);
+
+  const now = audioCtx.currentTime;
+  masterGain.gain.setValueAtTime(0, now);
+  masterGain.gain.linearRampToValueAtTime(0.45, now + 1.5);
+}
+
+function makeDistCurve(amount){
+  const n=44100, curve=new Float32Array(n);
+  if(amount===0){
+    for(let i=0;i<n;i++) curve[i]=(i*2/n)-1;
+  } else {
+    const k=amount*50;
+    for(let i=0;i<n;i++){
+      const x=(i*2/n)-1;
+      curve[i]=(Math.PI+k)*x/(Math.PI+k*Math.abs(x));
+    }
+  }
+  return curve;
+}
+
+function updatePills(){
+  document.getElementById('pill-wah').classList.toggle('active',fx.wah);
+  document.getElementById('pill-delay').classList.toggle('active',fx.delay);
+  document.getElementById('pill-trem').classList.toggle('active',fx.tremolo);
+  document.getElementById('pill-dist').classList.toggle('active',fx.distortion);
+  document.getElementById('pill-sus').classList.toggle('active',fx.sustain);
+  document.getElementById('pill-guide').classList.toggle('active',scaleGuide.visible);
+  updateReverbPill();
+  updateLoopPill();
+}
+
+function updateReverbPill(){
+  const dots = document.querySelectorAll('#pill-rev .reverb-dot');
+  dots.forEach((dot, i)=> dot.classList.toggle('lit', i <= fx.reverbLevel));
+  document.getElementById('pill-rev').classList.toggle('active', fx.reverbLevel > 0);
+}
+
+function updateLoopPill(){
+  const pill = document.getElementById('pill-loop');
+  pill.classList.toggle('active', looper.layers.length > 0);
+  pill.classList.toggle('recording', looper.recording);
+  const dots = document.querySelectorAll('#pill-loop .loop-dot');
+  dots.forEach((dot, i)=> dot.classList.toggle('lit', i < looper.layers.length));
+}
+
+function updateMobileBar(){
+  if(!isMobile) return;
+  document.querySelectorAll('.mobile-pill').forEach(pill=>{
+    const a = pill.dataset.action;
+    pill.classList.remove('active','recording');
+    if(a==='delay'&&fx.delay) pill.classList.add('active');
+    if(a==='trem'&&fx.tremolo) pill.classList.add('active');
+    if(a==='dist'&&fx.distortion) pill.classList.add('active');
+    if(a==='sus'&&fx.sustain) pill.classList.add('active');
+    if(a==='rev'&&fx.reverbLevel>0) pill.classList.add('active');
+    if(a==='guide'&&scaleGuide.visible) pill.classList.add('active');
+    if(a==='loop'&&looper.recording) pill.classList.add('recording');
+    else if(a==='loop'&&looper.layers.length>0) pill.classList.add('active');
+  });
+}
+
+// ── Parameter Display ──
+function updateParamDisplay(){
+  const el = document.getElementById('paramDisplay');
+  if(!introShown){ el.classList.remove('show'); return; }
+  el.classList.add('show');
+
+  const rvNames = ['浅','中','深'];
+  const octLabel = octaveShift > 0 ? '+' + (octaveShift/12) : octaveShift < 0 ? '' + (octaveShift/12) : '±0';
+  const activeVoices = voices.filter(v=>v.alive).length;
+  const snapNames = ['off','soft','hard'];
+
+  let lines = [];
+  lines.push(`tuning — ${tuning.name}`);
+  lines.push(`octave — ${octLabel}`);
+  lines.push(`reverb — ${rvNames[fx.reverbLevel]}`);
+  if(scaleGuide.visible) lines.push(`guide — on · snap ${snapNames[scaleGuide.snapMode]}`);
+  if(looper.layers.length > 0) lines.push(`loops — ${looper.layers.length} layer${looper.layers.length>1?'s':''}`);
+  if(looper.recording) lines.push(`recording...`);
+  if(activeVoices > 0) lines.push(`voices — ${activeVoices}`);
+
+  const activeEffects = [];
+  if(fx.wah) activeEffects.push('wah');
+  if(fx.delay) activeEffects.push('delay');
+  if(fx.tremolo) activeEffects.push('tremolo');
+  if(fx.distortion) activeEffects.push('drive');
+  if(fx.sustain) activeEffects.push('sustain');
+  if(activeEffects.length > 0) lines.push(`fx — ${activeEffects.join(' · ')}`);
+
+  el.innerHTML = lines.join('<br>');
+}
+
+// ─── Loop Recorder ───
+const looper = {
+  recording: false,
+  recordStart: 0,
+  currentEvents: [], // {time, x, y, type:'down'|'up', speed}
+  layers: [],        // array of {events[], duration}
+  _playbackTimers: [],
+  maxLayers: 4,
+};
+
+function startRecording(){
+  if(looper.layers.length >= looper.maxLayers){
+    showFx('ループ','最大レイヤー数');
+    return;
+  }
+  looper.recording = true;
+  looper.recordStart = performance.now();
+  looper.currentEvents = [];
+  showFx('録音','recording...');
+  updatePills();
+  updateMobileBar();
+  updateParamDisplay();
+}
+
+function stopRecording(){
+  if(!looper.recording) return;
+  looper.recording = false;
+  const duration = performance.now() - looper.recordStart;
+  if(looper.currentEvents.length > 0 && duration > 300){
+    const layer = { events: looper.currentEvents, duration };
+    looper.layers.push(layer);
+    startLayerPlayback(looper.layers.length - 1);
+    showFx('ループ',`layer ${looper.layers.length}`);
+  } else {
+    showFx('ループ','too short');
+  }
+  looper.currentEvents = [];
+  updatePills();
+  updateMobileBar();
+  updateParamDisplay();
+}
+
+function recordEvent(type, x, y, speed){
+  if(!looper.recording) return;
+  looper.currentEvents.push({
+    time: performance.now() - looper.recordStart,
+    type, x: x/W, y: y/H, speed // normalize positions
+  });
+}
+
+function startLayerPlayback(layerIdx){
+  const layer = looper.layers[layerIdx];
+  if(!layer) return;
+
+  function playOnce(){
+    const loopVoices = new Map();
+    layer.events.forEach(evt => {
+      const tid = setTimeout(()=>{
+        const ax = evt.x * W, ay = evt.y * H;
+        if(evt.type === 'down'){
+          const v = new Voice(ax, ay, (evt.speed||0));
+          voices.push(v);
+          loopVoices.set(evt.time, v);
+          updateCount();
+        } else if(evt.type === 'up'){
+          // Find the most recent unfinished voice near this position
+          for(const [k, v] of loopVoices){
+            if(v.alive && v.held){
+              v.release();
+              loopVoices.delete(k);
+              break;
+            }
+          }
+        }
+      }, evt.time);
+      looper._playbackTimers.push(tid);
+    });
+
+    // Schedule next loop
+    const repeatTid = setTimeout(()=>{
+      if(looper.layers[layerIdx] === layer){
+        playOnce();
+      }
+    }, layer.duration);
+    looper._playbackTimers.push(repeatTid);
+  }
+
+  playOnce();
+}
+
+function clearAllLoops(){
+  looper._playbackTimers.forEach(t=>clearTimeout(t));
+  looper._playbackTimers = [];
+  looper.layers = [];
+  looper.recording = false;
+  looper.currentEvents = [];
+  showFx('ループ','cleared');
+  updatePills();
+  updateMobileBar();
+  updateParamDisplay();
+}
+
+// ─── Preset Chords ───
+function playChord(degree, sus4){
+  if(!audioCtx) return;
+  // Build chord from current scale
+  const iv = tuning.type === 'just' ? tuning.ratios.map(r => 12 * Math.log2(r)) : tuning.intervals;
+  const notesInScale = iv.length;
+  if(degree < 1 || degree > notesInScale) return;
+
+  const baseOct = 1 + Math.round(octaveShift/12);
+  const rootSemi = iv[degree-1] + baseOct * 12;
+
+  let chordSemis;
+  if(sus4){
+    // Root + 4th step in scale + 5th step
+    const idx0 = degree - 1;
+    const idx1 = (idx0 + 3) % notesInScale; // approximate sus4
+    const idx2 = (idx0 + 4) % notesInScale; // approximate 5th
+    const oct1 = idx1 < idx0 ? 1 : 0;
+    const oct2 = idx2 <= idx0 ? 1 : 0;
+    chordSemis = [
+      rootSemi,
+      iv[idx1] + (baseOct + oct1) * 12,
+      iv[idx2] + (baseOct + oct2) * 12,
+    ];
+  } else {
+    // Triad: root, 3rd, 5th in scale degrees
+    const idx0 = degree - 1;
+    const idx1 = (idx0 + 2) % notesInScale;
+    const idx2 = (idx0 + 4) % notesInScale;
+    const oct1 = idx1 <= idx0 ? 1 : 0;
+    const oct2 = idx2 <= idx0 ? 1 : 0;
+    chordSemis = [
+      rootSemi,
+      iv[idx1] + (baseOct + oct1) * 12,
+      iv[idx2] + (baseOct + oct2) * 12,
+    ];
+  }
+
+  const chordLabel = sus4 ? `${degree}sus4` : `${degree}`;
+  showFx('コード', chordLabel);
+
+  // Create voices spread horizontally
+  chordSemis.forEach((semi, i)=>{
+    const ny = semi / (OCT_RANGE * 12);
+    const cy = H * (1 - ny);
+    const cx = W * (0.3 + i * 0.2);
+    const v = new Voice(cx, cy, 3*dpr);
+    voices.push(v);
+    // Auto-release
+    setTimeout(()=>{ if(v.alive && v.held) v.release(); }, 2500 + Math.random()*1000);
+  });
+  updateCount();
+
+  if(isMobile && navigator.vibrate) navigator.vibrate([15, 30, 15]);
+}
+
+// ─── Voice ───
+class Voice {
+  constructor(x,y,speed){
+    this.id=vid++;
+    this.x=x;this.y=y;
+    this.targetFreq=getFreqForY(y);
+    this.pan=(x/W)*2-1;
+    this.alive=true;this.age=0;
+    this.held=true;this.fadingOut=false;
+    this.fadeStart=0;this.fadeDuration=0;
+    this.gravityVel=0;
+
+    const br=Math.min(1,speed/(20*dpr));
+    this.brightness=br;
+
+    this.gn=audioCtx.createGain();this.gn.gain.value=0;
+    this.pn=audioCtx.createStereoPanner();this.pn.pan.value=this.pan;
+    this.flt=audioCtx.createBiquadFilter();
+    this.flt.type='lowpass';
+    this.flt.frequency.value=300+br*5000;
+    this.flt.Q.value=0.8+br*6;
+
+    this.an=audioCtx.createAnalyser();this.an.fftSize=256;
+    this.wd=new Uint8Array(this.an.frequencyBinCount);
+
+    this.oscs=[];this.ogs=[];
+    const now=audioCtx.currentTime;
+    const freq=this.targetFreq;
+
+    const o1=audioCtx.createOscillator();
+    o1.type=br<0.2?'sine':br<0.5?'triangle':br<0.75?'sawtooth':'square';
+    o1.frequency.value=freq;
+    const g1=audioCtx.createGain();g1.gain.value=0.65;
+    o1.connect(g1);g1.connect(this.flt);
+    this.oscs.push(o1);this.ogs.push(g1);
+    this.mainOsc=o1;
+
+    const oS=audioCtx.createOscillator();oS.type='sine';
+    oS.frequency.value=freq*0.5;
+    const gS=audioCtx.createGain();gS.gain.value=freq<200?0.4:0.2;
+    oS.connect(gS);gS.connect(this.flt);
+    this.oscs.push(oS);this.ogs.push(gS);
+
+    const oH=audioCtx.createOscillator();oH.type='sine';
+    oH.frequency.value=freq*2;
+    const gH=audioCtx.createGain();gH.gain.value=br*0.15;
+    oH.connect(gH);gH.connect(this.flt);
+    this.oscs.push(oH);this.ogs.push(gH);
+
+    if(br>0.25){
+      const o5=audioCtx.createOscillator();o5.type='sine';
+      o5.frequency.value=freq*1.5;
+      const g5=audioCtx.createGain();g5.gain.value=br*0.08;
+      o5.connect(g5);g5.connect(this.flt);
+      this.oscs.push(o5);this.ogs.push(g5);
+    }
+
+    if(br>0.6){
+      const fm=audioCtx.createOscillator();fm.type='sine';
+      fm.frequency.value=freq*1.414;
+      const fmG=audioCtx.createGain();fmG.gain.value=freq*br*0.5;
+      fm.connect(fmG);fmG.connect(o1.frequency);
+      fm.start(now);this.fmMod=fm;this.fmG=fmG;
+    }
+
+    if(br>0.12){
+      const bsz=audioCtx.sampleRate*2;
+      const nb=audioCtx.createBuffer(1,bsz,audioCtx.sampleRate);
+      const nd=nb.getChannelData(0);
+      for(let i=0;i<bsz;i++) nd[i]=Math.random()*2-1;
+      this.ns=audioCtx.createBufferSource();this.ns.buffer=nb;this.ns.loop=true;
+      const nf=audioCtx.createBiquadFilter();nf.type='bandpass';
+      nf.frequency.value=freq;nf.Q.value=15;
+      const ng=audioCtx.createGain();ng.gain.value=br*0.035;
+      this.ns.connect(nf);nf.connect(ng);ng.connect(this.flt);
+      this.ns.start(now);this.nG=ng;this.nF=nf;
+    }
+
+    this.lfo=audioCtx.createOscillator();this.lfo.type='sine';
+    this.lfo.frequency.value=2.5+Math.random()*3;
+    this.lfoG=audioCtx.createGain();
+    this.lfoG.gain.value=freq*0.006;
+    this.lfo.connect(this.lfoG);this.lfoG.connect(o1.frequency);
+    this.lfo.start(now);
+
+    this.flt.connect(this.an);
+    this.an.connect(this.pn);
+    this.pn.connect(this.gn);
+    this.gn.connect(wahFilter);
+    this.gn.connect(convolver);
+
+    for(const o of this.oscs) o.start(now);
+    this.gn.gain.setValueAtTime(0,now);
+    this.gn.gain.linearRampToValueAtTime(0.1,now+0.6);
+
+    this.harmonics=[1,2,3,4,5,6,7,8].map(h=>freq*h);
+  }
+
+  updatePosition(x,y,speed){
+    this.x=x;this.y=y;
+    this.targetFreq=getFreqForY(y);
+    this.pan=(x/W)*2-1;
+    this.harmonics=[1,2,3,4,5,6,7,8].map(h=>this.targetFreq*h);
+    const now=audioCtx.currentTime,t=now+0.07;
+    const f=this.targetFreq;
+    this.oscs[0].frequency.linearRampToValueAtTime(f,t);
+    if(this.oscs[1])this.oscs[1].frequency.linearRampToValueAtTime(f*0.5,t);
+    if(this.oscs[2])this.oscs[2].frequency.linearRampToValueAtTime(f*2,t);
+    if(this.oscs[3])this.oscs[3].frequency.linearRampToValueAtTime(f*1.5,t);
+    this.pn.pan.linearRampToValueAtTime(this.pan,now+0.04);
+    const br=Math.min(1,speed/(20*dpr));
+    this.flt.frequency.linearRampToValueAtTime(300+br*5000,now+0.08);
+    if(this.nF)this.nF.frequency.linearRampToValueAtTime(f,t);
+    if(this.fmMod)this.fmMod.frequency.linearRampToValueAtTime(f*1.414,t);
+    if(this.fmG)this.fmG.gain.linearRampToValueAtTime(f*br*0.5,t);
+  }
+
+  release(){
+    this.held=false;this.fadingOut=true;
+    this.fadeStart=performance.now();
+    this.fadeDuration=fx.sustain?(8000+Math.random()*8000):(3500+Math.random()*5000);
+    const now=audioCtx.currentTime,d=this.fadeDuration/1000;
+    this.gn.gain.linearRampToValueAtTime(0,now+d);
+    this.flt.frequency.linearRampToValueAtTime(120,now+d*0.7);
+    this.lfoG.gain.linearRampToValueAtTime(this.targetFreq*0.025,now+d*0.5);
+    if(this.fmG)this.fmG.gain.linearRampToValueAtTime(0,now+d*0.4);
+    if(this.nG)this.nG.gain.linearRampToValueAtTime(0,now+d*0.6);
+  }
+
+  update(){
+    this.age++;
+    this.an.getByteTimeDomainData(this.wd);
+    if(this.fadingOut){
+      if(performance.now()-this.fadeStart>this.fadeDuration){this.kill();return;}
+      this.gravityVel+=0.018;
+      this.y+=this.gravityVel;
+      this.x+=Math.sin(this.age*0.025+this.id)*0.4;
+    }
+  }
+
+  kill(){
+    this.alive=false;
+    const now=audioCtx.currentTime;
+    try{this.gn.gain.cancelScheduledValues(now);this.gn.gain.setValueAtTime(this.gn.gain.value,now);this.gn.gain.linearRampToValueAtTime(0,now+0.03);}catch(e){}
+    setTimeout(()=>{
+      for(const o of this.oscs)try{o.stop();}catch(e){}
+      try{this.lfo.stop();}catch(e){}
+      if(this.fmMod)try{this.fmMod.stop();}catch(e){}
+      if(this.ns)try{this.ns.stop();}catch(e){}
+    },80);
+  }
+
+  getFade(){
+    if(this.fadingOut)return Math.max(0,1-(performance.now()-this.fadeStart)/this.fadeDuration);
+    return Math.min(1,this.age/25);
+  }
+}
+
+// ─── Intro ───
+function dismissIntro(){
+  if(introShown) return;
+  introShown = true;
+  initAudio();
+  const overlay = document.getElementById('introOverlay');
+  overlay.classList.add('hide');
+  setTimeout(()=>{ overlay.style.display='none'; }, 2000);
+  updateParamDisplay();
+}
+
+// ─── Input ───
+const ptrs=new Map();
+function getXY(e){return{x:e.clientX*dpr,y:e.clientY*dpr};}
+
+canvas.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  dismissIntro();
+  canvas.setPointerCapture(e.pointerId);
+  let {x,y}=getXY(e);
+  y = snapY(y);
+
+  // Record
+  recordEvent('down', x, y, 0);
+
+  const v=new Voice(x,y,0);
+  voices.push(v);
+  ptrs.set(e.pointerId,{voice:v,lastX:x,lastY:y});
+  updateCount();
+
+  // Haptic feedback
+  if(isMobile && navigator.vibrate) navigator.vibrate(12);
+});
+
+canvas.addEventListener('pointermove',e=>{
+  e.preventDefault();
+  const info=ptrs.get(e.pointerId);if(!info)return;
+  let {x,y}=getXY(e);
+  y = snapY(y);
+  const sp=Math.sqrt((x-info.lastX)**2+(y-info.lastY)**2);
+  info.voice.updatePosition(x,y,sp);
+  info.lastX=x;info.lastY=y;
+});
+
+canvas.addEventListener('pointerup',e=>{
+  const info=ptrs.get(e.pointerId);if(!info)return;
+  info.voice.release();
+  recordEvent('up', info.lastX, info.lastY, 0);
+  ptrs.delete(e.pointerId);
+});
+canvas.addEventListener('pointercancel',e=>{
+  const info=ptrs.get(e.pointerId);if(!info)return;
+  info.voice.release();
+  ptrs.delete(e.pointerId);
+});
+
+document.getElementById('introOverlay').addEventListener('pointerdown', e=>{
+  e.preventDefault();
+  dismissIntro();
+});
+
+// ─── Mobile Bar actions ───
+document.getElementById('mobileBar').addEventListener('pointerdown', e=>{
+  const pill = e.target.closest('.mobile-pill');
+  if(!pill) return;
+  e.stopPropagation();
+  dismissIntro();
+  if(!audioCtx) initAudio();
+
+  const a = pill.dataset.action;
+  switch(a){
+    case 'tuning': doTuningCycle(); break;
+    case 'octUp': doOctUp(); break;
+    case 'octDown': doOctDown(); break;
+    case 'guide': doToggleGuide(); break;
+    case 'loop': doToggleLoop(); break;
+    case 'delay': doToggleDelay(); break;
+    case 'trem': doToggleTremolo(); break;
+    case 'dist': doToggleDist(); break;
+    case 'sus': doToggleSustain(); break;
+    case 'rev': doReverbCycle(); break;
+    case 'clear': doKillAll(); break;
+  }
+  if(isMobile && navigator.vibrate) navigator.vibrate(8);
+  updateMobileBar();
+});
+
+// ─── Action helpers (shared by keyboard and mobile) ───
+function doTuningCycle(){
+  currentTuning=(currentTuning+1)%TUNINGS.length;
+  tuning=TUNINGS[currentTuning];
+  showTuning();
+  for(const[_,info]of ptrs) if(info.voice) info.voice.updatePosition(info.voice.x,info.voice.y,0);
+  updateParamDisplay();
+}
+function doOctUp(){
+  octaveShift=Math.min(24,octaveShift+12);
+  showFx('オクターブ',octaveShift>0?'+'+octaveShift/12:'±0');
+  for(const[_,info]of ptrs) if(info.voice) info.voice.updatePosition(info.voice.x,info.voice.y,0);
+  updateParamDisplay();
+}
+function doOctDown(){
+  octaveShift=Math.max(-24,octaveShift-12);
+  showFx('オクターブ',octaveShift<0?''+octaveShift/12:'±0');
+  for(const[_,info]of ptrs) if(info.voice) info.voice.updatePosition(info.voice.x,info.voice.y,0);
+  updateParamDisplay();
+}
+function doToggleGuide(){
+  scaleGuide.visible = !scaleGuide.visible;
+  showFx('ガイド', scaleGuide.visible ? 'on' : 'off');
+  updatePills(); updateMobileBar(); updateParamDisplay();
+}
+function doToggleLoop(){
+  if(looper.recording){ stopRecording(); }
+  else { startRecording(); }
+}
+function doToggleDelay(){
+  if(!audioCtx) return;
+  fx.delay=!fx.delay;
+  const dNow=audioCtx.currentTime;
+  if(fx.delay){
+    delayFeedback.gain.linearRampToValueAtTime(0.4,dNow+0.1);
+    delayGain.gain.linearRampToValueAtTime(0.3,dNow+0.1);
+  } else {
+    delayFeedback.gain.linearRampToValueAtTime(0,dNow+0.1);
+    delayGain.gain.linearRampToValueAtTime(0,dNow+0.3);
+  }
+  showFx('ディレイ',fx.delay?'on':'off');
+  updatePills(); updateMobileBar(); updateParamDisplay();
+}
+function doToggleTremolo(){
+  if(!audioCtx) return;
+  fx.tremolo=!fx.tremolo;
+  fx._tremLFOGain.gain.linearRampToValueAtTime(fx.tremolo?0.4:0,audioCtx.currentTime+0.1);
+  showFx('トレモロ',fx.tremolo?'on':'off');
+  updatePills(); updateMobileBar(); updateParamDisplay();
+}
+function doToggleDist(){
+  if(!audioCtx) return;
+  fx.distortion=!fx.distortion;
+  distNode.curve=makeDistCurve(fx.distortion?0.7:0);
+  showFx('ドライブ',fx.distortion?'on':'off');
+  updatePills(); updateMobileBar(); updateParamDisplay();
+}
+function doToggleSustain(){
+  fx.sustain=!fx.sustain;
+  showFx('サスティン',fx.sustain?'on':'off');
+  updatePills(); updateMobileBar(); updateParamDisplay();
+}
+function doReverbCycle(){
+  if(!audioCtx) return;
+  fx.reverbLevel=(fx.reverbLevel+1)%3;
+  const rvVals=[0.15,0.35,0.6];
+  convolverGain.gain.linearRampToValueAtTime(rvVals[fx.reverbLevel],audioCtx.currentTime+0.2);
+  const rvNames=['浅','中','深'];
+  showFx('リバーブ',rvNames[fx.reverbLevel]);
+  updatePills(); updateMobileBar(); updateParamDisplay();
+}
+function doKillAll(){
+  for(const v of voices){if(v.alive&&!v.fadingOut)v.release();}
+  showFx('消音','all voices released');
+}
+
+// ─── Keyboard ───
+const keysDown = new Set();
+
+document.addEventListener('keydown',e=>{
+  if(e.repeat) return;
+  if(document.getElementById('helpOverlay').classList.contains('show') && e.code!=='Escape') return;
+
+  keysDown.add(e.code);
+
+  if(!introShown && e.code!=='Escape') dismissIntro();
+  if(!audioCtx && e.code!=='Escape') initAudio();
+
+  switch(e.code){
+    case 'Space':
+      e.preventDefault();
+      doTuningCycle();
+      break;
+
+    case 'KeyW':
+      if(!audioCtx) return;
+      fx.wah=true;
+      {
+        const now = audioCtx.currentTime;
+        wahFilter.Q.cancelScheduledValues(now);
+        wahFilter.frequency.cancelScheduledValues(now);
+        wahLFOGain.gain.cancelScheduledValues(now);
+        wahFilter.Q.setValueAtTime(wahFilter.Q.value, now);
+        wahFilter.frequency.setValueAtTime(wahFilter.frequency.value, now);
+        wahLFOGain.gain.setValueAtTime(wahLFOGain.gain.value, now);
+        wahFilter.Q.linearRampToValueAtTime(5, now + 0.15);
+        wahFilter.frequency.exponentialRampToValueAtTime(1800, now + 0.15);
+        wahLFOGain.gain.linearRampToValueAtTime(2200, now + 0.2);
+      }
+      showFx('ワウ','on — hold W');
+      updatePills();
+      break;
+
+    case 'KeyD': doToggleDelay(); break;
+    case 'KeyT': doToggleTremolo(); break;
+    case 'KeyG': doToggleDist(); break;
+    case 'KeyR': doReverbCycle(); break;
+    case 'KeyS': doToggleSustain(); break;
+
+    // Scale guide
+    case 'KeyV':
+      doToggleGuide();
+      break;
+
+    // Snap cycle
+    case 'KeyN':
+      scaleGuide.snapMode = (scaleGuide.snapMode + 1) % 3;
+      const snapNames = ['off','soft','hard'];
+      showFx('スナップ', snapNames[scaleGuide.snapMode]);
+      updateParamDisplay();
+      break;
+
+    // Loop recorder
+    case 'KeyL':
+      if(e.shiftKey){
+        clearAllLoops();
+      } else {
+        doToggleLoop();
+      }
+      break;
+
+    // Preset chords (1-7)
+    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4':
+    case 'Digit5': case 'Digit6': case 'Digit7':
+      {
+        const deg = parseInt(e.code.replace('Digit',''));
+        playChord(deg, e.shiftKey);
+      }
+      break;
+
+    case 'ArrowUp': e.preventDefault(); doOctUp(); break;
+    case 'ArrowDown': e.preventDefault(); doOctDown(); break;
+
+    case 'KeyX': doKillAll(); break;
+
+    case 'Escape':
+      if(document.getElementById('helpOverlay').classList.contains('show')) toggleHelp();
+      break;
+  }
+});
+
+document.addEventListener('keyup',e=>{
+  keysDown.delete(e.code);
+
+  if(e.code==='KeyW' && audioCtx){
+    fx.wah=false;
+    const now = audioCtx.currentTime;
+    wahFilter.Q.cancelScheduledValues(now);
+    wahFilter.frequency.cancelScheduledValues(now);
+    wahLFOGain.gain.cancelScheduledValues(now);
+    wahFilter.Q.setValueAtTime(wahFilter.Q.value, now);
+    wahFilter.frequency.setValueAtTime(wahFilter.frequency.value, now);
+    wahLFOGain.gain.setValueAtTime(wahLFOGain.gain.value, now);
+    wahLFOGain.gain.linearRampToValueAtTime(0, now + 0.4);
+    wahFilter.frequency.exponentialRampToValueAtTime(8000, now + 0.4);
+    wahFilter.Q.linearRampToValueAtTime(0.7, now + 0.35);
+    updatePills();
+    updateParamDisplay();
+  }
+});
+
+function updateCount(){
+  const n=voices.filter(v=>v.alive).length;
+  document.getElementById('voiceCount').textContent=n>0?n+'':'';
+}
+
+// Help
+function toggleHelp(){
+  document.getElementById('helpOverlay').classList.toggle('show');
+}
+
+// ─── Render ───
+let breathPhase=0, globalEnergy=0;
+let paramUpdateCounter = 0;
+
+function render(ts){
+  const t=ts/1000;
+
+  for(let i=voices.length-1;i>=0;i--){
+    voices[i].update();
+    if(!voices[i].alive){voices.splice(i,1);updateCount();}
+  }
+
+  if(masterAnalyser){
+    masterAnalyser.getByteTimeDomainData(aDataTime);
+    masterAnalyser.getByteFrequencyData(aDataFreq);
+  }
+
+  if(aDataFreq){
+    let sum=0;
+    for(let i=0;i<aDataFreq.length;i++) sum+=aDataFreq[i];
+    globalEnergy+=((sum/aDataFreq.length/255)-globalEnergy)*0.07;
+  }
+  breathPhase+=0.018+globalEnergy*0.03;
+
+  paramUpdateCounter++;
+  if(paramUpdateCounter % 30 === 0) updateParamDisplay();
+
+  const tc=tuning.color;
+  let tint=[...tc];
+  if(fx.wah) tint=[tint[0]*1.2,tint[1]*0.8,tint[2]*0.7];
+  if(fx.distortion) tint=[tint[0]*1.1,tint[1]*0.7,tint[2]*0.6];
+  if(fx.delay) tint=[tint[0]*0.9,tint[1]*1.1,tint[2]*1.2];
+  tint=tint.map(v=>Math.min(255,Math.round(v)));
+
+  const bs=1+Math.sin(breathPhase)*globalEnergy*0.015;
+  ctx.save();
+  ctx.translate(W/2,H/2);
+  ctx.scale(bs,bs);
+  ctx.translate(-W/2,-H/2);
+
+  ctx.fillStyle=`rgba(0,0,0,${0.065+(1-globalEnergy)*0.04})`;
+  ctx.fillRect(-30,-30,W+60,H+60);
+
+  // ── Scale guide lines ──
+  if(scaleGuide.visible){
+    const positions = getScaleYPositions();
+    const noteNames = ['C','D','E','F','G','A','B','C♯','D♯','F♯','G♯','A♯'];
+    for(const p of positions){
+      if(p.y < 0 || p.y > H) continue;
+      // Check if any voice is near
+      let nearVoice = false;
+      for(const v of voices){
+        if(v.alive && Math.abs(v.y - p.y) < H*0.04){nearVoice = true; break;}
+      }
+      const baseAlpha = nearVoice ? 0.06 : 0.018;
+      ctx.beginPath();
+      ctx.moveTo(0, p.y);
+      ctx.lineTo(W, p.y);
+      ctx.strokeStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${baseAlpha})`;
+      ctx.lineWidth = nearVoice ? 0.8 : 0.4;
+      ctx.stroke();
+
+      // Note label on left edge
+      if(p.idx === 0){
+        ctx.font = `${9*dpr}px 'Crimson Pro', serif`;
+        ctx.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${nearVoice ? 0.12 : 0.04})`;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`oct ${p.oct}`, 6*dpr, p.y);
+      }
+      // Small tick for each note
+      ctx.beginPath();
+      ctx.arc(3*dpr, p.y, nearVoice ? 2 : 1, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${nearVoice ? 0.1 : 0.03})`;
+      ctx.fill();
+    }
+  }
+
+  // Global waveform
+  if(aDataTime){
+    ctx.beginPath();
+    const sw=(W+60)/aDataTime.length;
+    for(let i=0;i<aDataTime.length;i++){
+      const v=aDataTime[i]/128.0,y=(v*H)/2;
+      i===0?ctx.moveTo(-30,y):ctx.lineTo(-30+i*sw,y);
+    }
+    ctx.strokeStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},0.03)`;
+    ctx.lineWidth=1;ctx.stroke();
+  }
+
+  // Freq horizon
+  if(aDataFreq){
+    const bc=160,step=Math.max(1,Math.floor(aDataFreq.length/bc));
+    for(let i=0;i<bc;i++){
+      const val=aDataFreq[i*step]/255;
+      if(val<0.005)continue;
+      const x=(i/bc)*W,bH=val*H*0.35;
+      const gr=ctx.createLinearGradient(x,H,x,H-bH);
+      gr.addColorStop(0,`rgba(${tint[0]},${tint[1]},${tint[2]},${val*0.05})`);
+      gr.addColorStop(1,'transparent');
+      ctx.fillStyle=gr;
+      ctx.fillRect(x,H-bH,W/bc+1,bH);
+    }
+  }
+
+  // Wah visualization
+  if(fx.wah && audioCtx){
+    const wahFreq=wahFilter.frequency.value;
+    const wahY=H*(1-wahFreq/8000);
+    ctx.beginPath();
+    for(let i=0;i<=W;i+=4){
+      const wave=Math.sin(i/W*Math.PI*12+t*8)*8*globalEnergy;
+      i===0?ctx.moveTo(i,wahY+wave):ctx.lineTo(i,wahY+wave);
+    }
+    ctx.strokeStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},0.06)`;
+    ctx.lineWidth=1.5;ctx.stroke();
+  }
+
+  // Reverb depth visualization
+  if(fx.reverbLevel > 0 && globalEnergy > 0.01){
+    const rvAlpha = [0, 0.012, 0.025][fx.reverbLevel] * globalEnergy;
+    const rvH = H * [0, 0.15, 0.3][fx.reverbLevel];
+    if(rvH > 0){
+      const rvGr = ctx.createLinearGradient(0, H, 0, H - rvH);
+      rvGr.addColorStop(0, `rgba(${tint[0]},${tint[1]},${tint[2]},${rvAlpha})`);
+      rvGr.addColorStop(1, 'transparent');
+      ctx.fillStyle = rvGr;
+      ctx.fillRect(0, H - rvH, W, rvH);
+    }
+  }
+
+  // ── Recording indicator: subtle red border pulse ──
+  if(looper.recording){
+    const recAlpha = 0.04 + Math.sin(t*4)*0.02;
+    ctx.strokeStyle = `rgba(220,100,90,${recAlpha})`;
+    ctx.lineWidth = 2*dpr;
+    ctx.strokeRect(0, 0, W, H);
+  }
+
+  // Per-voice
+  for(const v of voices){
+    if(!v.alive)continue;
+    const fade=v.getFade();
+    if(fade<0.003)continue;
+
+    const bR=25+(1-Math.min(v.y,H)/H)*100;
+    const pts=v.wd.length;
+
+    // Cymatic ring
+    ctx.beginPath();
+    for(let i=0;i<=pts;i++){
+      const a=(i/pts)*Math.PI*2;
+      const s=(v.wd[i%pts]||128)/128-1;
+      const r=bR+s*bR*0.7;
+      const px=v.x+Math.cos(a)*r,py=v.y+Math.sin(a)*r;
+      i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+    }
+    ctx.closePath();
+    ctx.strokeStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},${fade*0.3})`;
+    ctx.lineWidth=1.2;ctx.stroke();
+
+    for(let h=2;h<=4;h++){
+      const iR=bR/h;
+      ctx.beginPath();
+      for(let i=0;i<=pts;i++){
+        const a=(i/pts)*Math.PI*2;
+        const idx=(i*h)%pts;
+        const s=(v.wd[idx]||128)/128-1;
+        const r=iR+s*iR*0.5;
+        const px=v.x+Math.cos(a)*r,py=v.y+Math.sin(a)*r;
+        i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+      }
+      ctx.closePath();
+      ctx.strokeStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},${fade*0.1/h})`;
+      ctx.lineWidth=0.7;ctx.stroke();
+    }
+
+    // Overtone threads
+    for(let h=1;h<=8;h++){
+      const hf=v.targetFreq*h;
+      const semi=12*Math.log2(hf/tuning.root);
+      const nY=semi/(OCT_RANGE*12);
+      if(nY<0||nY>1)continue;
+      const tY=H*(1-nY);
+      const ta=fade*(0.14/h);
+      const tL=H*0.09/Math.sqrt(h);
+
+      ctx.beginPath();
+      const steps=24;
+      for(let s=0;s<=steps;s++){
+        const fr=s/steps;
+        const ty=tY-tL/2+tL*fr;
+        const wave=Math.sin(fr*Math.PI*h+t*(2+h*0.5))*(5/h)*fade;
+        const tx=v.x+wave;
+        s===0?ctx.moveTo(tx,ty):ctx.lineTo(tx,ty);
+      }
+      ctx.strokeStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},${ta})`;
+      ctx.lineWidth=0.6;ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(v.x,tY,1.8/Math.sqrt(h),0,Math.PI*2);
+      ctx.fillStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},${ta*1.5})`;
+      ctx.fill();
+
+      if(h<=4){
+        ctx.beginPath();ctx.moveTo(v.x,v.y);ctx.lineTo(v.x,tY);
+        ctx.strokeStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},${ta*0.15})`;
+        ctx.lineWidth=0.3;ctx.stroke();
+      }
+    }
+
+    // Glow
+    let energy=0;
+    for(let i=0;i<v.wd.length;i++){const s=v.wd[i]/128-1;energy+=s*s;}
+    energy=Math.sqrt(energy/v.wd.length);
+
+    const gR=bR*2.5*(1+energy);
+    const glow=ctx.createRadialGradient(v.x,v.y,0,v.x,v.y,gR);
+    glow.addColorStop(0,`rgba(${tint[0]},${tint[1]},${tint[2]},${energy*fade*0.07})`);
+    glow.addColorStop(0.5,`rgba(${tint[0]},${tint[1]},${tint[2]},${energy*fade*0.02})`);
+    glow.addColorStop(1,'transparent');
+    ctx.fillStyle=glow;
+    ctx.fillRect(v.x-gR,v.y-gR,gR*2,gR*2);
+  }
+
+  // Interference
+  for(let i=0;i<voices.length;i++){
+    for(let j=i+1;j<voices.length;j++){
+      const a=voices[i],b=voices[j];
+      if(!a.alive||!b.alive)continue;
+      const fa=a.getFade(),fb=b.getFade();
+      if(fa<0.05||fb<0.05)continue;
+      const ratio=a.targetFreq>b.targetFreq?a.targetFreq/b.targetFreq:b.targetFreq/a.targetFreq;
+      const sR=[1,1.5,2,2.5,3,4/3,5/4,5/3,6/5];
+      let con=0;
+      for(const r of sR){const d=Math.abs(ratio-r);if(d<0.06)con=Math.max(con,1-d/0.06);}
+      if(con>0.08){
+        const dx=b.x-a.x,dy=b.y-a.y;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        const maxD=Math.min(W,H)*0.65;
+        if(dist>maxD||dist<1)continue;
+        const alpha=con*(1-dist/maxD)*fa*fb*0.12;
+        const pX=-dy/dist,pY=dx/dist;
+        ctx.beginPath();
+        for(let s=0;s<=50;s++){
+          const fr=s/50;
+          const bx=a.x+dx*fr,by=a.y+dy*fr;
+          const wave=Math.sin(fr*Math.PI*2*Math.round(ratio)+t*3)*18*con;
+          s===0?ctx.moveTo(bx+pX*wave,by+pY*wave):ctx.lineTo(bx+pX*wave,by+pY*wave);
+        }
+        ctx.strokeStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},${alpha})`;
+        ctx.lineWidth=0.8;ctx.stroke();
+      }
+    }
+  }
+
+  // Standing wave
+  const active=voices.filter(v=>v.alive&&!v.fadingOut);
+  if(active.length>=3){
+    let af=0;for(const v of active)af+=v.targetFreq;af/=active.length;
+    const wc=Math.max(2,Math.min(16,Math.round(af/80)));
+    ctx.beginPath();
+    for(let i=0;i<=W;i+=3){
+      let d=0;
+      for(const v of active)d+=Math.sin(i/W*Math.PI*wc+t*2)*25*Math.exp(-Math.abs(i-v.x)/W*3);
+      i===0?ctx.moveTo(i,H/2+d):ctx.lineTo(i,H/2+d);
+    }
+    ctx.strokeStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},0.018)`;
+    ctx.lineWidth=1;ctx.stroke();
+  }
+
+  // Pitch grid (only when guide is off — guide replaces it)
+  if(!scaleGuide.visible){
+    const iv = tuning.type === 'just' ? tuning.ratios.map(r => 12 * Math.log2(r)) : tuning.intervals;
+    for(let oct=0;oct<OCT_RANGE;oct++){
+      for(const i of iv){
+        const semi=oct*12+i;
+        const ny=semi/(OCT_RANGE*12);
+        const y=H*(1-ny);
+        let near=false;
+        for(const v of voices){if(v.alive&&Math.abs(v.y-y)<H*0.04){near=true;break;}}
+        if(near){
+          ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);
+          ctx.strokeStyle=`rgba(${tint[0]},${tint[1]},${tint[2]},0.01)`;
+          ctx.lineWidth=0.5;ctx.stroke();
+        }
+      }
+    }
+  }
+
+  ctx.restore();
+  requestAnimationFrame(render);
+}
+
+// Set intro tuning name
+document.getElementById('introTuningName').textContent = 'HARMOS';
+
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
